@@ -11,7 +11,6 @@ def index():
 <p>这是一台 Render 免费 Web Service，0 元，不绑卡。</p>
 <ul>
 <li>Python {platform.python_version()}</li>
-<li>主机 {platform.node()}</li>
 <li>时间 {now}</li>
 </ul>
 <p>15 分钟没人访问会休眠，下次访问约 1 分钟唤醒。</p>
