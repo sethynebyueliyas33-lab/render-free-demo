@@ -17,11 +17,14 @@ npm run build
 npm start          # listens on 0.0.0.0:$PORT (default 10000)
 ```
 
-Render settings: build command `npm install && npm run build`, start command `npm start`. The port is read from the `PORT` environment variable.
+## Deploy on Render
+
+Build command `npm install && npm run build`, start command `npm start`. The port is read from the `PORT` environment variable.
 
 ## Develop
 
 ```bash
 npm run dev        # tsx watch
-npm run typecheck  # tsc --noEmit, strict
+npm run typecheck  # tsc --noEmit, strict (src + test)
+npm test           # node:test via tsx, / + /health + 404
 ```
