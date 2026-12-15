@@ -14,7 +14,16 @@ Every request emits one structured JSON log line (`ts`, `method`, `path`,
 `status`, `ms`). Headers and bodies are never logged; the path is redacted
 first — sensitive query values (`token`, `api_key`, `secret`, …), URL
 userinfo/fragments, and token-shaped substrings (bearer credentials,
-`sk-…`, GitHub tokens, long hex) become `[redacted]`.
+`sk-…`, GitHub tokens, long hex) become `[redacted]`. A throwing logger
+never breaks the response; handler errors return a generic
+`Internal Server Error` (no stack or message) and are logged as 500.
+
+Every response — including 404/405/500 — carries security headers:
+a deny-all CSP (`default-src 'none'`, only the status page's inline
+style allowed), `nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`,
+and `Cross-Origin-Resource-Policy: same-origin`. `/` and `/health`
+are `Cache-Control: no-store`.
 
 ## Run
 
@@ -35,12 +44,17 @@ Verified live on 2026-12-14: after switching the dashboard build/start
 commands from the old Flask values (`pip install -r requirements.txt` /
 `gunicorn app:app`) to the npm ones above, the deploy went Live and
 `GET /health` returned `{"status":"ok","service":"render-free-demo"}`.
-The port is read from the `PORT` environment variable.
+The port is read from the `PORT` environment variable and parsed
+strictly (`src/port.ts`): unset/blank means 10000, anything else must
+be decimal digits in 1–65535 or the process exits 1 with a clear
+message instead of failing inside `listen()`. On SIGTERM/SIGINT the
+server stops accepting, drains in-flight requests, and exits 0
+(force-exit after 10s).
 
 ## Develop
 
 ```bash
 npm run dev        # tsx watch
 npm run typecheck  # tsc --noEmit, strict (src + test)
-npm test           # node:test via tsx, / + /health(+deep) + 404/405 + log redaction
+npm test           # node:test via tsx, routes + redaction + headers + 500 + PORT parsing
 ```

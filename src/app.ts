@@ -36,22 +36,61 @@ export function createApp(options: AppOptions = {}): Hono {
 
   const app = new Hono();
 
-  // Structured request log: method, redacted path, status, duration.
-  // Headers and bodies are never logged, and the path goes through
-  // redactUrl so query credentials cannot reach stdout.
+  // Security headers on every response, including 404/405/500. The
+  // status page uses one inline style attribute and nothing else, so
+  // the CSP can deny scripts, framing, forms, and subresources.
   app.use("*", async (c, next) => {
-    const start = performance.now();
+    c.header(
+      "Content-Security-Policy",
+      "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; " +
+        "frame-ancestors 'none'; form-action 'none'",
+    );
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("X-Frame-Options", "DENY");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()",
+    );
+    c.header("Cross-Origin-Resource-Policy", "same-origin");
     await next();
-    logger({
-      ts: now().toISOString(),
-      method: c.req.method,
-      path: redactUrl(c.req.url),
-      status: c.res.status,
-      ms: Math.round(performance.now() - start),
-    });
   });
 
+  // Structured request log: method, redacted path, status, duration.
+  // Headers and bodies are never logged, and the path goes through
+  // redactUrl so query credentials cannot reach stdout. A throwing
+  // logger must never break the response, and a handler error is
+  // logged as 500 before onError turns it into a generic body.
+  app.use("*", async (c, next) => {
+    const start = performance.now();
+    let status: number | undefined;
+    try {
+      await next();
+      status = c.res.status;
+    } catch (err) {
+      status = 500;
+      throw err;
+    } finally {
+      try {
+        logger({
+          ts: now().toISOString(),
+          method: c.req.method,
+          path: redactUrl(c.req.url),
+          status: status ?? c.res.status,
+          ms: Math.round(performance.now() - start),
+        });
+      } catch {
+        // Logging is best-effort; the response already happened.
+      }
+    }
+  });
+
+  // Unhandled errors return a generic body: no stack, no message,
+  // no internals for the caller to fingerprint.
+  app.onError((_err, c) => c.text("Internal Server Error", 500));
+
   app.get("/", (c) => {
+    c.header("Cache-Control", "no-store");
     const time = formatNow(now());
     return c.html(`<!doctype html><html><head><meta charset="utf-8"><title>Render Free Demo</title></head>
 <body style="font-family:sans-serif;max-width:640px;margin:60px auto;padding:0 20px">

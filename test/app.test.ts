@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import app, { createApp, type LogLine } from "../src/app.js";
 import { redactText, redactUrl } from "../src/redact.js";
+import { parsePort } from "../src/port.js";
 
 test("GET / returns 200 HTML with server time, no runtime version", async () => {
   const res = await app.request("/");
@@ -98,4 +99,104 @@ test("redactUrl drops userinfo and fragment, scrubs token shapes", () => {
     redactText("Bearer abc.def and ghp_1234567890abcdefghij"),
     "[redacted] and [redacted]",
   );
+});
+
+test("security headers on 200, 404, and 405; home page is no-store", async () => {
+  const quiet = createApp({ logger: () => {} });
+  for (const [path, init, status] of [
+    ["/", undefined, 200],
+    ["/health", undefined, 200],
+    ["/nope", undefined, 404],
+    ["/health", { method: "POST" }, 405],
+  ] as const) {
+    const res = await quiet.request(path, init);
+    assert.equal(res.status, status, path);
+    assert.match(
+      res.headers.get("content-security-policy") ?? "",
+      /default-src 'none'/,
+      path,
+    );
+    assert.match(
+      res.headers.get("content-security-policy") ?? "",
+      /frame-ancestors 'none'/,
+      path,
+    );
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff", path);
+    assert.equal(res.headers.get("x-frame-options"), "DENY", path);
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer", path);
+    assert.match(
+      res.headers.get("permissions-policy") ?? "",
+      /camera=\(\)/,
+      path,
+    );
+    assert.equal(
+      res.headers.get("cross-origin-resource-policy"),
+      "same-origin",
+      path,
+    );
+  }
+  const home = await quiet.request("/");
+  assert.equal(home.headers.get("cache-control"), "no-store");
+});
+
+test("a throwing logger does not break the response", async () => {
+  const broken = createApp({
+    logger: () => {
+      throw new Error("sink down");
+    },
+  });
+  const res = await broken.request("/health");
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    status: "ok",
+    service: "render-free-demo",
+  });
+});
+
+test("handler error returns generic 500, logged as 500, headers kept", async () => {
+  const lines: LogLine[] = [];
+  const boom = createApp({ logger: (line) => lines.push(line) });
+  boom.get("/boom", () => {
+    throw new Error("secret internals");
+  });
+  const res = await boom.request("/boom");
+  assert.equal(res.status, 500);
+  const body = await res.text();
+  assert.equal(body, "Internal Server Error");
+  assert.doesNotMatch(body, /secret internals|Error:/);
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0]!.status, 500);
+  assert.equal(lines[0]!.path, "/boom");
+});
+
+test("parsePort accepts unset, blank, and plain decimal ports", () => {
+  assert.equal(parsePort(undefined), 10000);
+  assert.equal(parsePort(""), 10000);
+  assert.equal(parsePort("   "), 10000);
+  assert.equal(parsePort("10000"), 10000);
+  assert.equal(parsePort(" 8080 "), 8080);
+  assert.equal(parsePort("1"), 1);
+  assert.equal(parsePort("65535"), 65535);
+  assert.equal(parsePort(undefined, 3000), 3000);
+});
+
+test("parsePort rejects non-decimal, signed, and out-of-range ports", () => {
+  for (const bad of [
+    "0",
+    "65536",
+    "-1",
+    "+80",
+    "abc",
+    "80.5",
+    "1e3",
+    "0x50",
+    "80a",
+    "99999999999999999999999999",
+  ]) {
+    assert.throws(() => parsePort(bad), RangeError, bad);
+  }
+  for (const badFallback of [0, 65536, 80.5, Number.NaN]) {
+    assert.throws(() => parsePort(undefined, badFallback), RangeError);
+  }
 });
