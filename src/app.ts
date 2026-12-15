@@ -30,4 +30,16 @@ app.get("/health", (c) => {
   return c.json(body);
 });
 
+// Known paths only support GET (and HEAD via GET): anything else is 405,
+// while unknown paths stay 404.
+const KNOWN_PATHS = new Set(["/", "/health"]);
+
+app.notFound((c) => {
+  if (KNOWN_PATHS.has(c.req.path)) {
+    c.header("Allow", "GET, HEAD");
+    return c.text("Method Not Allowed", 405);
+  }
+  return c.text("Not Found", 404);
+});
+
 export default app;

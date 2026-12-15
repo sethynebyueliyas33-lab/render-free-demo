@@ -19,12 +19,21 @@ npm start          # listens on 0.0.0.0:$PORT (default 10000)
 
 ## Deploy on Render
 
-Build command `npm install && npm run build`, start command `npm start`. The port is read from the `PORT` environment variable.
+`render.yaml` in this repo is the blueprint: Node runtime, free plan,
+build command `npm install && npm run build`, start command `npm start`,
+health check path `/health`. Creating the service from the blueprint needs
+no manual field entry; rebuilding from scratch picks the same commands up.
+
+Verified live on 2026-12-14: after switching the dashboard build/start
+commands from the old Flask values (`pip install -r requirements.txt` /
+`gunicorn app:app`) to the npm ones above, the deploy went Live and
+`GET /health` returned `{"status":"ok","service":"render-free-demo"}`.
+The port is read from the `PORT` environment variable.
 
 ## Develop
 
 ```bash
 npm run dev        # tsx watch
 npm run typecheck  # tsc --noEmit, strict (src + test)
-npm test           # node:test via tsx, / + /health + 404
+npm test           # node:test via tsx, / + /health + 404 + 405
 ```

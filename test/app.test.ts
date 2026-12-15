@@ -25,3 +25,20 @@ test("unknown path returns 404", async () => {
   const res = await app.request("/nope");
   assert.equal(res.status, 404);
 });
+
+test("wrong method on known path returns 405 with Allow", async () => {
+  for (const [method, path] of [
+    ["POST", "/"],
+    ["PUT", "/health"],
+    ["DELETE", "/health"],
+  ] as const) {
+    const res = await app.request(path, { method });
+    assert.equal(res.status, 405, `${method} ${path}`);
+    assert.match(res.headers.get("allow") ?? "", /GET/);
+  }
+});
+
+test("wrong method on unknown path stays 404", async () => {
+  const res = await app.request("/nope", { method: "POST" });
+  assert.equal(res.status, 404);
+});
