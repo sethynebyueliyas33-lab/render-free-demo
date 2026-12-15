@@ -7,7 +7,14 @@ Previously a 24-line Flask app; rewritten in TypeScript (2026-12-14) with strict
 ## Endpoints
 
 - `GET /` — status page with server time
-- `GET /health` — `{"status":"ok","service":"render-free-demo"}`
+- `GET /health` — `{"status":"ok","service":"render-free-demo"}` (byte-stable, `Cache-Control: no-store`)
+- `GET /health?deep=1` — shallow body plus `started_at`, `now`, `uptime_s`, and `checks` (`process`/`routes`); no versions or environment
+
+Every request emits one structured JSON log line (`ts`, `method`, `path`,
+`status`, `ms`). Headers and bodies are never logged; the path is redacted
+first — sensitive query values (`token`, `api_key`, `secret`, …), URL
+userinfo/fragments, and token-shaped substrings (bearer credentials,
+`sk-…`, GitHub tokens, long hex) become `[redacted]`.
 
 ## Run
 
@@ -35,5 +42,5 @@ The port is read from the `PORT` environment variable.
 ```bash
 npm run dev        # tsx watch
 npm run typecheck  # tsc --noEmit, strict (src + test)
-npm test           # node:test via tsx, / + /health + 404 + 405
+npm test           # node:test via tsx, / + /health(+deep) + 404/405 + log redaction
 ```
