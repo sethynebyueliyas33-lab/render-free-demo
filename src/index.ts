@@ -1,3 +1,4 @@
+import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import app from "./app.js";
 import { parsePort } from "./port.js";
@@ -18,6 +19,18 @@ const server = serve(
     console.log(`render-free-demo listening on 0.0.0.0:${info.port}`);
   },
 );
+
+// Slow-loris / idle-socket bounds: headers must arrive promptly, a
+// request may not drip forever, and keep-alive sockets recycle.
+// Generous next to this app's two trivial routes, tight enough that
+// a stuck connection cannot pin the single free-tier instance.
+// serve() types the union of http/http2 servers; this app is plain
+// HTTP, so narrow before setting the http-only timeout fields.
+const httpServer = server as Server;
+httpServer.headersTimeout = 10_000;
+httpServer.requestTimeout = 30_000;
+httpServer.keepAliveTimeout = 5_000;
+httpServer.maxRequestsPerSocket = 1000;
 
 server.on("error", (err) => {
   console.error(`render-free-demo: server error: ${err.message}`);

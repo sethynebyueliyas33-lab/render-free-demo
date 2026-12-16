@@ -24,6 +24,41 @@ const SENSITIVE_KEYS = new Set([
 
 const REDACTED = "[redacted]";
 
+// Log lines are a flooding surface too: cap every piece so a crafted
+// multi-kilobyte URL cannot blow up stdout or the log sink.
+const MAX_PATH_CHARS = 200;
+const MAX_QUERY_PARAMS = 20;
+const MAX_VALUE_CHARS = 100;
+const MAX_LOGGED_CHARS = 512;
+
+/**
+ * Sensitive-key test that survives spelling variants: `access-token`,
+ * `x_api_key`, `clientSecret`, and `refresh_token` all normalize to a
+ * form containing a sensitive stem. Short stems (`auth`, `key`, `code`)
+ * only match exactly, so innocent keys like `author` or `monkey`
+ * keep their values.
+ */
+function isSensitiveKey(key: string): boolean {
+  const normalized = key.toLowerCase().replace(/[-_.]/g, "");
+  if (SENSITIVE_KEYS.has(key.toLowerCase())) return true;
+  if (["auth", "key", "code", "otp", "pin", "pwd"].includes(normalized)) {
+    return true;
+  }
+  return [
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "apikey",
+    "authorization",
+    "cookie",
+    "session",
+    "credential",
+    "privatekey",
+    "signature",
+  ].some((stem) => normalized.includes(stem));
+}
+
 // Token shapes that must not survive even inside an innocent-looking
 // path segment or query value: bearer credentials, provider API keys,
 // GitHub tokens, and long opaque hex/base64 blobs.
@@ -33,6 +68,13 @@ const TOKEN_PATTERNS: RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
   /\b[A-Fa-f0-9]{40,}\b/g,
+  // JWTs (three base64url segments, header starts with eyJ).
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  // AWS access key ids and Slack / GitLab / npm tokens.
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bglpat-[A-Za-z0-9_-]{15,}\b/g,
+  /\bnpm_[A-Za-z0-9]{20,}\b/g,
 ];
 
 export function redactText(text: string): string {
@@ -57,13 +99,19 @@ export function redactUrl(rawUrl: string): string {
     return redactText(rawUrl).slice(0, 200);
   }
   const params = new URLSearchParams();
+  let seen = 0;
   for (const [key, value] of url.searchParams) {
+    if (seen >= MAX_QUERY_PARAMS) break;
+    seen += 1;
     params.append(
-      key,
-      SENSITIVE_KEYS.has(key.toLowerCase()) ? REDACTED : redactText(value),
+      redactText(key).slice(0, MAX_VALUE_CHARS),
+      isSensitiveKey(key)
+        ? REDACTED
+        : redactText(value).slice(0, MAX_VALUE_CHARS),
     );
   }
   const query = params.toString().replaceAll("%5Bredacted%5D", REDACTED);
-  const path = redactText(url.pathname);
-  return query ? `${path}?${query}` : path;
+  const path = redactText(url.pathname).slice(0, MAX_PATH_CHARS);
+  const logged = query ? `${path}?${query}` : path;
+  return logged.slice(0, MAX_LOGGED_CHARS);
 }

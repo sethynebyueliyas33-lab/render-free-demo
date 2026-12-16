@@ -200,3 +200,60 @@ test("parsePort rejects non-decimal, signed, and out-of-range ports", () => {
     assert.throws(() => parsePort(undefined, badFallback), RangeError);
   }
 });
+
+test("redactUrl catches spelling variants, keeps innocent keys", () => {
+  assert.equal(
+    redactUrl(
+      "/h?access-token=a&clientSecret=b&x_api_key=c&refresh_token=d" +
+        "&author=ann&monkey=see&otp=123456",
+    ),
+    "/h?access-token=[redacted]&clientSecret=[redacted]" +
+      "&x_api_key=[redacted]&refresh_token=[redacted]" +
+      "&author=ann&monkey=see&otp=[redacted]",
+  );
+});
+
+test("redactText scrubs JWT and provider token shapes", () => {
+  const jwt =
+    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart";
+  assert.equal(redactText(`t=${jwt}`), "t=[redacted]");
+  assert.equal(redactText("AKIAIOSFODNN7EXAMPLE"), "[redacted]");
+  assert.equal(redactText("xoxb-1234567890-abcd"), "[redacted]");
+  assert.equal(redactText("glpat-1234567890abcdef"), "[redacted]");
+});
+
+test("redactUrl caps path, param count, value, and total length", () => {
+  const longPath = `/${"a".repeat(500)}`;
+  assert.ok(redactUrl(longPath).length <= 200);
+  const many = Array.from({ length: 40 }, (_, i) => `k${i}=v`).join("&");
+  assert.equal(redactUrl(`/h?${many}`).split("&").length, 20);
+  const bigValue = redactUrl(`/h?x=${"v".repeat(500)}`);
+  assert.ok(bigValue.length <= 512);
+  assert.ok(!bigValue.includes("v".repeat(101)));
+});
+
+test("no-store and opener policy on errors too", async () => {
+  const quiet = createApp({ logger: () => {} });
+  for (const [path, init] of [
+    ["/nope", undefined],
+    ["/health", { method: "POST" }],
+  ] as const) {
+    const res = await quiet.request(path, init);
+    assert.equal(res.headers.get("cache-control"), "no-store", path);
+    assert.equal(
+      res.headers.get("cross-origin-opener-policy"),
+      "same-origin",
+      path,
+    );
+    assert.equal(
+      res.headers.get("x-permitted-cross-domain-policies"),
+      "none",
+      path,
+    );
+    assert.match(
+      res.headers.get("permissions-policy") ?? "",
+      /payment=\(\)/,
+      path,
+    );
+  }
+});

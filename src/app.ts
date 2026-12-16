@@ -50,9 +50,14 @@ export function createApp(options: AppOptions = {}): Hono {
     c.header("Referrer-Policy", "no-referrer");
     c.header(
       "Permissions-Policy",
-      "camera=(), microphone=(), geolocation=()",
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     );
     c.header("Cross-Origin-Resource-Policy", "same-origin");
+    c.header("Cross-Origin-Opener-Policy", "same-origin");
+    c.header("X-Permitted-Cross-Domain-Policies", "none");
+    // Nothing here is cacheable, errors included: a cached 404/500
+    // would outlive the deploy that fixed it.
+    c.header("Cache-Control", "no-store");
     await next();
   });
 

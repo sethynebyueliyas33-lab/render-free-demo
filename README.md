@@ -12,9 +12,12 @@ Previously a 24-line Flask app; rewritten in TypeScript (2026-12-14) with strict
 
 Every request emits one structured JSON log line (`ts`, `method`, `path`,
 `status`, `ms`). Headers and bodies are never logged; the path is redacted
-first — sensitive query values (`token`, `api_key`, `secret`, …), URL
+first — sensitive query values (`token`, `api_key`, `secret`, and
+spelling variants like `access-token` / `clientSecret`), URL
 userinfo/fragments, and token-shaped substrings (bearer credentials,
-`sk-…`, GitHub tokens, long hex) become `[redacted]`. A throwing logger
+`sk-…`, GitHub tokens, JWTs, AWS/Slack/GitLab/npm tokens, long hex)
+become `[redacted]`; the logged path is also length-capped so a
+crafted URL cannot flood the log. A throwing logger
 never breaks the response; handler errors return a generic
 `Internal Server Error` (no stack or message) and are logged as 500.
 
@@ -22,8 +25,10 @@ Every response — including 404/405/500 — carries security headers:
 a deny-all CSP (`default-src 'none'`, only the status page's inline
 style allowed), `nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`,
-and `Cross-Origin-Resource-Policy: same-origin`. `/` and `/health`
-are `Cache-Control: no-store`.
+`Cross-Origin-Resource-Policy: same-origin`,
+`Cross-Origin-Opener-Policy: same-origin`, and
+`Cache-Control: no-store` (errors included, so a cached 404/500
+cannot outlive the deploy that fixed it).
 
 ## Run
 
@@ -47,7 +52,9 @@ commands from the old Flask values (`pip install -r requirements.txt` /
 The port is read from the `PORT` environment variable and parsed
 strictly (`src/port.ts`): unset/blank means 10000, anything else must
 be decimal digits in 1–65535 or the process exits 1 with a clear
-message instead of failing inside `listen()`. On SIGTERM/SIGINT the
+message instead of failing inside `listen()`. The HTTP server sets
+slow-loris bounds (`headersTimeout` 10s, `requestTimeout` 30s,
+`keepAliveTimeout` 5s, 1000 requests per socket). On SIGTERM/SIGINT the
 server stops accepting, drains in-flight requests, and exits 0
 (force-exit after 10s).
 
