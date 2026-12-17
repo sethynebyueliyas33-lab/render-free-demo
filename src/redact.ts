@@ -1,8 +1,10 @@
 // Redaction helpers for request logging.
 //
 // Logs must never carry credentials. Query values for sensitive keys,
-// URL userinfo, fragments, and token-shaped substrings anywhere in the
-// logged text are replaced before anything reaches stdout.
+// URL userinfo, fragments, token-shaped substrings, and credential
+// assignments embedded inside innocent-looking values (a nested
+// redirect URL, a semicolon-joined pair, a JSON fragment) are replaced
+// before anything reaches stdout.
 
 const SENSITIVE_KEYS = new Set([
   "access_token",
@@ -64,6 +66,9 @@ function isSensitiveKey(key: string): boolean {
 // GitHub tokens, and long opaque hex/base64 blobs.
 const TOKEN_PATTERNS: RegExp[] = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  // Basic credentials: base64 that carries a digit or +/=, so plain
+  // prose like "Basic understanding" is left alone.
+  /\bBasic\s+(?=[A-Za-z0-9+/=_-]*[0-9+/=])[A-Za-z0-9+/=_-]{8,}/gi,
   /\bsk-[A-Za-z0-9_-]{8,}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
@@ -77,12 +82,26 @@ const TOKEN_PATTERNS: RegExp[] = [
   /\bnpm_[A-Za-z0-9]{20,}\b/g,
 ];
 
+// A credential assignment hiding inside another value: the outer key
+// looks innocent (`redirect`, `x`, `note`), so isSensitiveKey never
+// fires, yet the inner `token=...` would reach the log verbatim.
+// Separators may be raw or still percent-encoded (double-encoded
+// input), and the value may be quoted (JSON fragments). The key must
+// follow a separator, so `author=ann`, `monkey=see`, and
+// `keyboard=us` keep their values.
+const ASSIGNMENT_PATTERN =
+  /((?:^|[\s?&#;,{(\["']|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|private[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|auth|otp|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
+
 export function redactText(text: string): string {
+  // Token shapes first: otherwise the assignment pattern would eat
+  // the scheme word in `Authorization: Basic <base64>` as its value
+  // and leave the credential behind. The assignment value class
+  // excludes `[`, so an already-redacted value is not re-matched.
   let out = text;
   for (const pattern of TOKEN_PATTERNS) {
     out = out.replace(pattern, REDACTED);
   }
-  return out;
+  return out.replace(ASSIGNMENT_PATTERN, `$1${REDACTED}`);
 }
 
 /**

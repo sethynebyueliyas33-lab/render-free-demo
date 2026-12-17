@@ -257,3 +257,43 @@ test("no-store and opener policy on errors too", async () => {
     );
   }
 });
+
+test("redactUrl scrubs credentials embedded in innocent values", () => {
+  // Semicolon-joined pair: URLSearchParams sees one innocent `x`.
+  assert.equal(
+    redactUrl("/health?x=1;token=hunter2value"),
+    "/health?x=1%3Btoken%3D[redacted]",
+  );
+  // Nested redirect URL carrying its own query credential.
+  assert.equal(
+    redactUrl("/health?redirect=/cb%3Ftoken%3Dhunter2value"),
+    "/health?redirect=%2Fcb%3Ftoken%3D[redacted]",
+  );
+  // Double-encoded separators survive one decode; still scrubbed.
+  assert.equal(
+    redactUrl("/health?redirect=/cb%253Ftoken%253Dhunter2value"),
+    "/health?redirect=%2Fcb%253Ftoken%253D[redacted]",
+  );
+  // Colon form inside a free-text value.
+  assert.equal(
+    redactUrl("/health?note=password%3Ahunter2value"),
+    "/health?note=password%3A[redacted]",
+  );
+});
+
+test("redactText scrubs Basic credentials and JSON assignments", () => {
+  assert.equal(
+    redactText("Authorization: Basic dXNlcjpwYXNzd29yZA=="),
+    "Authorization: [redacted]",
+  );
+  assert.equal(
+    redactText(JSON.stringify({ password: "hunter2value", user: "ann" })),
+    '{"password":"[redacted]","user":"ann"}',
+  );
+  // Innocent lookalikes keep their values.
+  assert.equal(redactText("Basic understanding"), "Basic understanding");
+  assert.equal(
+    redactText("author=ann monkey=see keyboard=us"),
+    "author=ann monkey=see keyboard=us",
+  );
+});
