@@ -43,7 +43,11 @@ const MAX_LOGGED_CHARS = 512;
 function isSensitiveKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_.]/g, "");
   if (SENSITIVE_KEYS.has(key.toLowerCase())) return true;
-  if (["auth", "key", "code", "otp", "pin", "pwd"].includes(normalized)) {
+  if (
+    ["auth", "key", "code", "otp", "pin", "pwd", "pass", "csrf", "xsrf", "jwt", "bearer"].includes(
+      normalized,
+    )
+  ) {
     return true;
   }
   return [
@@ -58,6 +62,11 @@ function isSensitiveKey(key: string): boolean {
     "credential",
     "privatekey",
     "signature",
+    "passcode",
+    "otpcode",
+    "verificationcode",
+    "csrf",
+    "xsrf",
   ].some((stem) => normalized.includes(stem));
 }
 
@@ -80,6 +89,12 @@ const TOKEN_PATTERNS: RegExp[] = [
   /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
   /\bglpat-[A-Za-z0-9_-]{15,}\b/g,
   /\bnpm_[A-Za-z0-9]{20,}\b/g,
+  // Stripe secret/restricted keys (sk_live_…, rk_test_…) and Google
+  // API keys / SendGrid keys, which the generic shapes above miss
+  // because of their underscore/dot separators.
+  /\b[sr]k_(?:live|test)_[A-Za-z0-9]{8,}\b/g,
+  /\bAIza[A-Za-z0-9_-]{20,}\b/g,
+  /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g,
 ];
 
 // A credential assignment hiding inside another value: the outer key
@@ -90,7 +105,7 @@ const TOKEN_PATTERNS: RegExp[] = [
 // follow a separator, so `author=ann`, `monkey=see`, and
 // `keyboard=us` keep their values.
 const ASSIGNMENT_PATTERN =
-  /((?:^|[\s?&#;,{(\["']|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|private[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|auth|otp|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
+  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|private[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|verification[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
 
 export function redactText(text: string): string {
   // Token shapes first: otherwise the assignment pattern would eat

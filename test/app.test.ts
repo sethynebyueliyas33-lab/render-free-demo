@@ -297,3 +297,24 @@ test("redactText scrubs Basic credentials and JSON assignments", () => {
     "author=ann monkey=see keyboard=us",
   );
 });
+
+test("redactUrl catches pass/otp-code/csrf keys and Stripe/Google shapes", () => {
+  assert.equal(
+    redactUrl(
+      "/h?pass=hunter2&otp_code=123456&verification_code=654321" +
+        "&csrf_token=abc123&author=ann",
+    ),
+    "/h?pass=[redacted]&otp_code=[redacted]" +
+      "&verification_code=[redacted]&csrf_token=[redacted]&author=ann",
+  );
+  assert.equal(redactText("k=sk_live_1234567890abcdef"), "k=[redacted]");
+  assert.equal(redactText("k=rk_test_1234567890abcdef"), "k=[redacted]");
+  assert.equal(
+    redactText("AIzaSyA1234567890abcdefghijklmnopqrstu"),
+    "[redacted]",
+  );
+  assert.equal(
+    redactText("note=pass=hunter2value csrf=abc123value"),
+    "note=pass=[redacted] csrf=[redacted]",
+  );
+});
