@@ -40,16 +40,49 @@ const MAX_LOGGED_CHARS = 512;
  * only match exactly, so innocent keys like `author` or `monkey`
  * keep their values.
  */
+const SENSITIVE_TOKENS = new Set([
+  "auth",
+  "key",
+  "code",
+  "otp",
+  "totp",
+  "pin",
+  "pwd",
+  "pass",
+  "csrf",
+  "xsrf",
+  "jwt",
+  "bearer",
+  "token",
+  "secret",
+  "password",
+  "passwd",
+  "passcode",
+  "cookie",
+  "session",
+  "credential",
+  "credentials",
+  "signature",
+  "apikey",
+  "authorization",
+  "privatekey",
+]);
+
 function isSensitiveKey(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[-_.]/g, "");
   if (SENSITIVE_KEYS.has(key.toLowerCase())) return true;
-  if (
-    ["auth", "key", "code", "otp", "pin", "pwd", "pass", "csrf", "xsrf", "jwt", "bearer"].includes(
-      normalized,
-    )
-  ) {
-    return true;
-  }
+  // Split on separators and camelCase humps, then match whole word
+  // tokens: `signing_key`, `mfa_code`, `encryptionKey`, and
+  // `accessKeyId` carry a sensitive token, while innocent single
+  // words that merely contain one (`author`, `monkey`, `keyboard`,
+  // `passengers`) stay untouched.
+  const tokens = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (tokens.some((token) => SENSITIVE_TOKENS.has(token))) return true;
   return [
     "token",
     "secret",
@@ -95,6 +128,9 @@ const TOKEN_PATTERNS: RegExp[] = [
   /\b[sr]k_(?:live|test)_[A-Za-z0-9]{8,}\b/g,
   /\bAIza[A-Za-z0-9_-]{20,}\b/g,
   /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g,
+  // Google OAuth access tokens and Telegram bot tokens.
+  /\bya29\.[A-Za-z0-9_-]{10,}/g,
+  /\b\d{8,10}:AA[A-Za-z0-9_-]{30,}\b/g,
 ];
 
 // A credential assignment hiding inside another value: the outer key
@@ -105,7 +141,7 @@ const TOKEN_PATTERNS: RegExp[] = [
 // follow a separator, so `author=ann`, `monkey=see`, and
 // `keyboard=us` keep their values.
 const ASSIGNMENT_PATTERN =
-  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|private[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|verification[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
+  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
 
 export function redactText(text: string): string {
   // Token shapes first: otherwise the assignment pattern would eat

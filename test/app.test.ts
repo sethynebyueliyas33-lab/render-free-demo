@@ -318,3 +318,24 @@ test("redactUrl catches pass/otp-code/csrf keys and Stripe/Google shapes", () =>
     "note=pass=[redacted] csrf=[redacted]",
   );
 });
+
+test("redactUrl tokenizes keys: signing_key/mfa_code/totp caught, lookalikes kept", () => {
+  assert.equal(
+    redactUrl(
+      "/h?signing_key=a&access_key=b&mfa_code=123456&totp=999999" +
+        "&encryptionKey=c&accessKeyId=d&author=ann&monkey=see&keyboard=us&passengers=3",
+    ),
+    "/h?signing_key=[redacted]&access_key=[redacted]&mfa_code=[redacted]" +
+      "&totp=[redacted]&encryptionKey=[redacted]&accessKeyId=[redacted]" +
+      "&author=ann&monkey=see&keyboard=us&passengers=3",
+  );
+  assert.equal(
+    redactText("signing_key=abc123value totp=999999 mfa_code=123456 author=ann"),
+    "signing_key=[redacted] totp=[redacted] mfa_code=[redacted] author=ann",
+  );
+  assert.equal(redactText("t=ya29.abcdefghij1234567890"), "t=[redacted]");
+  assert.equal(
+    redactText("bot=123456789:AAabcdefghijklmnopqrstuvwxyz0123456"),
+    "bot=[redacted]",
+  );
+});
