@@ -40,6 +40,17 @@ test("wrong method on known path returns 405 with Allow", async () => {
   }
 });
 
+test("HEAD on known paths is 200 with empty body, OPTIONS is 405", async () => {
+  for (const path of ["/", "/health"]) {
+    const res = await app.request(path, { method: "HEAD" });
+    assert.equal(res.status, 200, `HEAD ${path}`);
+    assert.equal(await res.text(), "");
+  }
+  const opt = await app.request("/", { method: "OPTIONS" });
+  assert.equal(opt.status, 405);
+  assert.equal(opt.headers.get("allow"), "GET, HEAD");
+});
+
 test("wrong method on unknown path stays 404", async () => {
   const res = await app.request("/nope", { method: "POST" });
   assert.equal(res.status, 404);
