@@ -366,3 +366,14 @@ test("redactText scrubs multi-segment prefixed credential assignments", () => {
     "author=ann monkey=see keyboard=us passengers=3 file_name=report",
   );
 });
+
+test("redact scrubs passphrase and oauth credentials", () => {
+  assert.equal(
+    redactUrl("/h?passphrase=abc123value&oauth=abc123value&author=ann"),
+    "/h?passphrase=[redacted]&oauth=[redacted]&author=ann",
+  );
+  assert.equal(
+    redactText("note=passphrase=abc123value oauth: abc123value"),
+    "note=passphrase=[redacted] oauth: [redacted]",
+  );
+});

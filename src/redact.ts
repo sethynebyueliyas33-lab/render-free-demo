@@ -17,6 +17,8 @@ const SENSITIVE_KEYS = new Set([
   "key",
   "password",
   "passwd",
+  "passphrase",
+  "oauth",
   "secret",
   "session",
   "session_id",
@@ -58,6 +60,8 @@ const SENSITIVE_TOKENS = new Set([
   "password",
   "passwd",
   "passcode",
+  "passphrase",
+  "oauth",
   "cookie",
   "session",
   "credential",
@@ -96,6 +100,7 @@ function isSensitiveKey(key: string): boolean {
     "privatekey",
     "signature",
     "passcode",
+    "passphrase",
     "otpcode",
     "verificationcode",
     "csrf",
@@ -146,7 +151,7 @@ const TOKEN_PATTERNS: RegExp[] = [
 // Prefix segments must end in `_`/`-`, so `author=`, `monkey=`, `keyboard=`
 // and `passengers=` (no segment boundary before a stem) stay untouched.
 const ASSIGNMENT_PATTERN =
-  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:[A-Za-z0-9]+[_-]){0,3}(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
+  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:[A-Za-z0-9]+[_-]){0,3}(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|oauth|auth|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code|phrase)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
 
 export function redactText(text: string): string {
   // Token shapes first: otherwise the assignment pattern would eat
