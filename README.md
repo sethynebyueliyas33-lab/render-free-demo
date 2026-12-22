@@ -67,3 +67,7 @@ npm run dev        # tsx watch
 npm run typecheck  # tsc --noEmit, strict (src + test)
 npm test           # node:test via tsx, routes + redaction + headers + 500 + PORT parsing
 ```
+
+CI (`.github/workflows/ci.yml`) runs the same `npm ci` + typecheck +
+test + build on Node 20 and 22 for every push and pull request, plus a
+secret-shape scan (the redaction test fixtures are excluded by path).
