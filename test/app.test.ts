@@ -350,3 +350,19 @@ test("redactUrl tokenizes keys: signing_key/mfa_code/totp caught, lookalikes kep
     "bot=[redacted]",
   );
 });
+
+test("redactText scrubs multi-segment prefixed credential assignments", () => {
+  assert.equal(
+    redactText("note=aws_secret_access_key=abc123value"),
+    "note=aws_secret_access_key=[redacted]",
+  );
+  assert.equal(
+    redactText("gcp_service_account_key=abc123value db_password=abc123value"),
+    "gcp_service_account_key=[redacted] db_password=[redacted]",
+  );
+  // No segment boundary before a stem: innocent keys keep their values.
+  assert.equal(
+    redactText("author=ann monkey=see keyboard=us passengers=3 file_name=report"),
+    "author=ann monkey=see keyboard=us passengers=3 file_name=report",
+  );
+});

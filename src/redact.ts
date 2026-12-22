@@ -140,8 +140,13 @@ const TOKEN_PATTERNS: RegExp[] = [
 // input), and the value may be quoted (JSON fragments). The key must
 // follow a separator, so `author=ann`, `monkey=see`, and
 // `keyboard=us` keep their values.
+// The key may carry up to three prefix segments (`aws_secret_access_key`,
+// `gcp_service_account_key`, `db_password`): without them only the exact
+// stem at the separator matched and multi-segment credential names leaked.
+// Prefix segments must end in `_`/`-`, so `author=`, `monkey=`, `keyboard=`
+// and `passengers=` (no segment boundary before a stem) stay untouched.
 const ASSIGNMENT_PATTERN =
-  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
+  /((?:^|[\s?&#;,{(\["'=:/]|%3[fd]|%26)(?:[A-Za-z0-9]+[_-]){0,3}(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|auth|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code)?|pin|pwd|code|key)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()]+/gi;
 
 export function redactText(text: string): string {
   // Token shapes first: otherwise the assignment pattern would eat

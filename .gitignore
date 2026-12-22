@@ -10,6 +10,8 @@ cookies*.json
 id_rsa*
 id_ed25519*
 credentials*
+*secret*
+*token*
 .DS_Store
 *.muse-github-snapshot-sync.json
 *.muse-github-snapshot-sync.json.tmp-*
