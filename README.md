@@ -33,7 +33,7 @@ cannot outlive the deploy that fixed it).
 ## Run
 
 ```bash
-npm install
+npm ci
 npm run build
 npm start          # listens on 0.0.0.0:$PORT (default 10000)
 ```
@@ -41,9 +41,11 @@ npm start          # listens on 0.0.0.0:$PORT (default 10000)
 ## Deploy on Render
 
 `render.yaml` in this repo is the blueprint: Node runtime, free plan,
-build command `npm install && npm run build`, start command `npm start`,
-health check path `/health`. Creating the service from the blueprint needs
-no manual field entry; rebuilding from scratch picks the same commands up.
+build command `npm ci && npm run build`, start command `npm start`,
+health check path `/health`. `package-lock.json` is committed and the
+build uses `npm ci`, so deploys install exactly the locked dependency
+versions instead of whatever `npm install` resolves that day.
+Creating the service from the blueprint needs no manual field entry; rebuilding from scratch picks the same commands up.
 
 Verified live on 2026-12-14: after switching the dashboard build/start
 commands from the old Flask values (`pip install -r requirements.txt` /

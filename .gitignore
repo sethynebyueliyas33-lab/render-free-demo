@@ -1,11 +1,15 @@
 node_modules/
 dist/
+*.tsbuildinfo
 .env
 .env.*
 !.env.example
 *.pem
 *.key
 cookies*.json
+id_rsa*
+id_ed25519*
+credentials*
 .DS_Store
 *.muse-github-snapshot-sync.json
 *.muse-github-snapshot-sync.json.tmp-*
