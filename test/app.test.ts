@@ -377,3 +377,14 @@ test("redact scrubs passphrase and oauth credentials", () => {
     "note=passphrase=[redacted] oauth: [redacted]",
   );
 });
+
+test("redact keeps innocent *_code fields, scrubs standalone/qualified code", () => {
+  assert.equal(
+    redactText("status_code=200 country_code=US token_count=5"),
+    "status_code=200 country_code=US token_count=5",
+  );
+  assert.equal(
+    redactUrl("/h?status_code=200&country_code=US&code=abc123value&mfa_code=123456"),
+    "/h?status_code=200&country_code=US&code=[redacted]&mfa_code=[redacted]",
+  );
+});
