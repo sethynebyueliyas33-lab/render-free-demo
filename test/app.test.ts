@@ -388,3 +388,17 @@ test("redact keeps innocent *_code fields, scrubs standalone/qualified code", ()
     "/h?status_code=200&country_code=US&code=[redacted]&mfa_code=[redacted]",
   );
 });
+
+test("redact scrubs seed/recovery phrase and %3B-joined credentials, keeps pass_rate", () => {
+  assert.equal(
+    redactUrl("/h?seed_phrase=alpha&recovery_phrase=bravo&mnemonic=charlie&random_seed=42&pass_rate=90"),
+    "/h?seed_phrase=[redacted]&recovery_phrase=[redacted]&mnemonic=[redacted]&random_seed=42&pass_rate=90",
+  );
+  // Percent-encoded semicolon separator in free text (double-encoded input):
+  // redactUrl decodes once and catches it, redactText must catch it raw too.
+  assert.equal(redactText("x=1%3Btoken=abc123value"), "x=1%3Btoken=[redacted]");
+  assert.equal(
+    redactText("db_pass=hunter2value seed_phrase=alpha passengers=3"),
+    "db_pass=[redacted] seed_phrase=[redacted] passengers=3",
+  );
+});
