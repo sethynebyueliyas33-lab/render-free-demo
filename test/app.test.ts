@@ -402,3 +402,14 @@ test("redact scrubs seed/recovery phrase and %3B-joined credentials, keeps pass_
     "db_pass=[redacted] seed_phrase=[redacted] passengers=3",
   );
 });
+
+test("redact scrubs subscription credentials, keeps subscriber_count", () => {
+  assert.equal(
+    redactUrl("/h?subscription=abc123value&subscribe=abc123value&subscriber_count=42"),
+    "/h?subscription=[redacted]&subscribe=[redacted]&subscriber_count=42",
+  );
+  assert.equal(
+    redactText("note=subscription=abc123value subscriber_count=42"),
+    "note=subscription=[redacted] subscriber_count=42",
+  );
+});
