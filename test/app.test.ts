@@ -351,6 +351,23 @@ test("redactUrl tokenizes keys: signing_key/mfa_code/totp caught, lookalikes kep
   );
 });
 
+test("redactText scrubs _id-suffixed credential assignments, keeps token_type", () => {
+  // aws_access_key_id is the canonical AWS credential name; embedded
+  // in an innocent value it used to leak because `_id=` followed the stem.
+  assert.equal(
+    redactText("note aws_access_key_id=abc123value end"),
+    "note aws_access_key_id=[redacted] end",
+  );
+  assert.equal(redactText("api_key_id=abc123value"), "api_key_id=[redacted]");
+  assert.equal(redactText("accessKeyId=abc123value"), "accessKeyId=[redacted]");
+  assert.equal(
+    redactUrl("/h?redirect=/cb%3Faws_access_key_id%3Dabc123value"),
+    "/h?redirect=%2Fcb%3Faws_access_key_id%3D[redacted]",
+  );
+  assert.equal(redactText("token_type=bearer"), "token_type=bearer");
+  assert.equal(redactText("author_id=ann monkey_id=see"), "author_id=ann monkey_id=see");
+});
+
 test("redactText scrubs multi-segment prefixed credential assignments", () => {
   assert.equal(
     redactText("note=aws_secret_access_key=abc123value"),
