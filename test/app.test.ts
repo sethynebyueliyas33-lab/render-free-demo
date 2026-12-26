@@ -430,3 +430,19 @@ test("redact scrubs subscription credentials, keeps subscriber_count", () => {
     "note=subscription=[redacted] subscriber_count=42",
   );
 });
+
+test("redactText scrubs URL userinfo passwords embedded in values", () => {
+  assert.equal(
+    redactText("redirect https://user:hunter2value@example.com/cb end"),
+    "redirect https://user:[redacted]@example.com/cb end",
+  );
+  assert.equal(
+    redactUrl("/h?redirect=https%3A%2F%2Fuser%3Ahunter2value%40example.com%2Fcb"),
+    "/h?redirect=https%3A%2F%2Fuser%3A[redacted]%40example.com%2Fcb",
+  );
+  // host:port without userinfo is not a credential
+  assert.equal(
+    redactText("see https://example.com:8443/health"),
+    "see https://example.com:8443/health",
+  );
+});

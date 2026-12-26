@@ -131,6 +131,14 @@ function isSensitiveKey(key: string): boolean {
 // Token shapes that must not survive even inside an innocent-looking
 // path segment or query value: bearer credentials, provider API keys,
 // GitHub tokens, and long opaque hex/base64 blobs.
+// URL userinfo password embedded in an innocent value (a nested
+// redirect / DSN): scheme://user:pass@host — redactUrl drops
+// top-level userinfo, but redactText on a decoded query value
+// would otherwise log the password verbatim. Keep scheme+user
+// for debuggability, scrub only the password. A plain
+// scheme://host:port/path has no @ and is untouched.
+const USERINFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s\/@:]+):[^\s\/@]+@/gi;
+
 const TOKEN_PATTERNS: RegExp[] = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
   // Basic credentials: base64 that carries a digit or +/=, so plain
@@ -187,7 +195,7 @@ export function redactText(text: string): string {
   // the scheme word in `Authorization: Basic <base64>` as its value
   // and leave the credential behind. The assignment value class
   // excludes `[`, so an already-redacted value is not re-matched.
-  let out = text;
+  let out = text.replace(USERINFO_PATTERN, `$1:${REDACTED}@`);
   for (const pattern of TOKEN_PATTERNS) {
     out = out.replace(pattern, REDACTED);
   }
