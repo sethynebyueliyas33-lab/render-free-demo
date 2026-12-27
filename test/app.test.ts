@@ -233,6 +233,18 @@ test("redactText scrubs JWT and provider token shapes", () => {
   assert.equal(redactText("glpat-1234567890abcdef"), "[redacted]");
 });
 
+test("redactText scrubs embedded bearer/jwt assignments", () => {
+  // Top-level ?bearer= / ?jwt= keys were already sensitive, but the
+  // same assignment embedded in an innocent value leaked verbatim:
+  // the Bearer token shape needs whitespace, not `=`.
+  assert.equal(redactText("note bearer=abc123xyz"), "note bearer=[redacted]");
+  assert.equal(redactText("note jwt=abc123xyz"), "note jwt=[redacted]");
+  assert.equal(
+    redactUrl("/h?note=bearer%3Dabc123xyz&author=ann"),
+    "/h?note=bearer%3D[redacted]&author=ann",
+  );
+});
+
 test("redactUrl caps path, param count, value, and total length", () => {
   const longPath = `/${"a".repeat(500)}`;
   assert.ok(redactUrl(longPath).length <= 200);
