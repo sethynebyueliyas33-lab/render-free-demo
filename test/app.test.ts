@@ -446,3 +446,16 @@ test("redactText scrubs URL userinfo passwords embedded in values", () => {
     "see https://example.com:8443/health",
   );
 });
+
+test("redactText scrubs userinfo passwords containing @, keeps path @", () => {
+  // Last @ before the host is the delimiter: stopping at the first
+  // one leaked the password tail ("ss" below) into the log.
+  assert.equal(
+    redactText("redirect https://user:p@ssw0rd@example.com/cb end"),
+    "redirect https://user:[redacted]@example.com/cb end",
+  );
+  assert.equal(
+    redactText("https://user:p@ss@example.com:8443/@me?to=a@b"),
+    "https://user:[redacted]@example.com:8443/@me?to=a@b",
+  );
+});

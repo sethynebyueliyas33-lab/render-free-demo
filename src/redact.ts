@@ -136,8 +136,13 @@ function isSensitiveKey(key: string): boolean {
 // top-level userinfo, but redactText on a decoded query value
 // would otherwise log the password verbatim. Keep scheme+user
 // for debuggability, scrub only the password. A plain
-// scheme://host:port/path has no @ and is untouched.
-const USERINFO_PATTERN = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s\/@:]+):[^\s\/@]+@/gi;
+// scheme://host:port/path has no @ and is untouched. The password
+// itself may contain @ (the last @ before the host is the
+// delimiter), so match greedily up to that last @ — stopping at
+// the first one leaked the password tail. The password class
+// excludes /?# so an @ in the path or query is never swallowed.
+const USERINFO_PATTERN =
+  /(\b[a-z][a-z0-9+.-]*:\/\/[^\s\/@:]+):[^\s\/?#"'<>]+@(?=[^\s\/?#@]+(?:[\/?#\s"'<>]|$))/gi;
 
 const TOKEN_PATTERNS: RegExp[] = [
   /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
