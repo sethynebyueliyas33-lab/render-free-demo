@@ -380,6 +380,25 @@ test("redactText scrubs _id-suffixed credential assignments, keeps token_type", 
   assert.equal(redactText("author_id=ann monkey_id=see"), "author_id=ann monkey_id=see");
 });
 
+test("redactText scrubs pipe/plus/backtick-joined credential assignments", () => {
+  // A note value joined with | or + (or a backticked assignment) puts
+  // the credential key after a separator the pattern did not know, so
+  // the whole assignment reached the log verbatim.
+  assert.equal(
+    redactText("note=x|token=abc123value end"),
+    "note=x|token=[redacted] end",
+  );
+  assert.equal(
+    redactText("note=x+token=abc123value end"),
+    "note=x+token=[redacted] end",
+  );
+  assert.equal(
+    redactText("see `token=abc123value` end"),
+    "see `token=[redacted]` end",
+  );
+  assert.equal(redactText("note=x|author=ann"), "note=x|author=ann");
+});
+
 test("redactText scrubs multi-segment prefixed credential assignments", () => {
   assert.equal(
     redactText("note=aws_secret_access_key=abc123value"),
