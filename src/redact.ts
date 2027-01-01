@@ -188,6 +188,12 @@ const TOKEN_PATTERNS: RegExp[] = [
 // Bare `code` only matches standalone (outside the prefix branch), so
 // `status_code=200` / `country_code=US` keep their values while
 // `code=...` and `mfa_code=...` are scrubbed.
+// CamelCase compounds are the same shape with no separator at all:
+// `authToken=`, `sessionToken=`, `idToken=`, `apiSecret=` matched no
+// stem (the stem ended mid-word and the `=` check failed), and a
+// `hash`/`value` suffix (`passwordHash=`, `tokenValue=`) leaked the
+// same way. Those qualifiers/suffixes are explicit alternatives, so
+// `token_count=` and `status_code=` still keep their values.
 // An optional `_id`/`Id` suffix may follow the stem: the canonical AWS
 // name is `aws_access_key_id`, and `api_key_id` / `accessKeyId` are the
 // same shape. Without it the stem matched but the trailing `_id=`
@@ -195,7 +201,7 @@ const TOKEN_PATTERNS: RegExp[] = [
 // in an innocent value (a top-level query key was already caught by
 // isSensitiveKey). `token_type=` keeps its value: only `id` is allowed.
 const ASSIGNMENT_PATTERN =
-  /((?:^|[\s?&#;,{(\["'=:/|`+]|%3[fd]|%26|%3b|%7c)(?:(?:[A-Za-z0-9]+[_-]){0,3}(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|oauth|auth|bearer|jwt|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code|phrase)?|pin|pwd|(?:seed|recovery)[_-]?phrase|mnemonic|subscription|subscribe|key)(?:[_-]?id)?|code)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()|`]+/gi;
+  /((?:^|[\s?&#;,{(\["'=:/|`+]|%3[fd]|%26|%3b|%7c)(?:(?:[A-Za-z0-9]+[_-]){0,3}(?:(?:access|refresh|auth|session|bearer|id)[_-]?token|api[_-]?key|(?:client|api|app)[_-]?secret|(?:private|signing|access|encryption|master|secret)[_-]?key|password|passwd|secret|token|authorization|cookie|session(?:[_-]?id)?|credential|signature|csrf(?:[_-]?token)?|xsrf(?:[_-]?token)?|oauth|auth|bearer|jwt|otp(?:[_-]?code)?|totp(?:[_-]?code)?|(?:verification|mfa|reset|login|confirm|auth)[_-]?code|pass(?:word|code|phrase)?|pin|pwd|(?:seed|recovery)[_-]?phrase|mnemonic|subscription|subscribe|key)(?:[_-]?(?:id|hash|value))?|code)["']?\s*(?:[:=]|%3[da])\s*["']?)[^\s&;,'"}\[\]<>()|`]+/gi;
 
 export function redactText(text: string): string {
   // Token shapes first: otherwise the assignment pattern would eat

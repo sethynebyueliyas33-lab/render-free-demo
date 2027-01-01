@@ -490,3 +490,25 @@ test("redactText scrubs userinfo passwords containing @, keeps path @", () => {
     "https://user:[redacted]@example.com:8443/@me?to=a@b",
   );
 });
+
+test("redactText scrubs camelCase compound credential assignments", () => {
+  for (const name of [
+    "authToken", "sessionToken", "bearerToken", "idToken",
+    "apiSecret", "appSecret", "passwordHash", "tokenValue", "secretValue",
+  ]) {
+    assert.equal(
+      redactText(`note ${name}=abc123xyz end`),
+      `note ${name}=[redacted] end`,
+      name,
+    );
+  }
+  assert.equal(
+    redactUrl("/h?note=authToken%3Dabc123xyz&author=ann"),
+    "/h?note=authToken%3D[redacted]&author=ann",
+  );
+  // Innocent neighbours keep their values.
+  assert.equal(
+    redactText("token_count=5 status_code=200 author=ann monkey=see"),
+    "token_count=5 status_code=200 author=ann monkey=see",
+  );
+});
